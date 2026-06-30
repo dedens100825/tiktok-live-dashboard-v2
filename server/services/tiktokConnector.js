@@ -211,11 +211,23 @@ class TikTokConnector extends EventEmitter {
       try {
         data = JSON.parse(raw.toString());
       } catch (err) {
-        return; // bukan JSON valid, abaikan
+        // [DEBUG] bukan JSON valid -- tampilkan mentahnya biar kelihatan formatnya
+        console.log('[DEBUG live] pesan non-JSON dari Euler Stream:', raw.toString().slice(0, 300));
+        return;
       }
 
-      const messages = Array.isArray(data.messages) ? data.messages : [];
+      // [DEBUG] sementara: tampilkan struktur asli data yang masuk supaya kita
+      // bisa cek apakah formatnya sesuai asumsi { messages: [...] } atau beda.
+      console.log('[DEBUG live] data masuk, keys:', Object.keys(data), '| cuplikan:', JSON.stringify(data).slice(0, 500));
+
+      const messages = Array.isArray(data.messages)
+        ? data.messages
+        : Array.isArray(data)
+          ? data
+          : [data]; // fallback: anggap data itu sendiri 1 pesan tunggal
+
       for (const msg of messages) {
+        console.log('[DEBUG live] tipe pesan:', msg?.type || msg?.event || '(tidak ada field type/event)');
         this._handleLiveMessage(msg);
       }
     });
@@ -236,7 +248,10 @@ class TikTokConnector extends EventEmitter {
   }
 
   _handleLiveMessage(msg) {
-    switch (msg.type) {
+    if (!msg || typeof msg !== 'object') return;
+    const msgType = msg.type || msg.event || msg.eventType || '';
+
+    switch (msgType) {
       case 'chat':
         this.emit('comment', {
           username: msg.user?.uniqueId || msg.uniqueId || 'unknown',
